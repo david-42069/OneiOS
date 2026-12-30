@@ -714,9 +714,17 @@ the remaining hooks of the same activator from being installed, and the activato
   - The answer with HTTP 200 was `MZFinance.AccountConversion`: the account had never been used in the store, and "Review" opens
     `buy.itunes.apple.com/.../convertWizard`. The Mac user agent went out on that request too, so Apple sent the Mac's
     page (`finance-app.itunes.apple.com/account/convert`, which iOS's bag leaves out of `commerce-ui-urls`) and the Mac's
-    storefront (`,13`), and the App Store logged `Unhandled page url` and went back to Today. The account pages
-    (`convertWizard`, `signupWizard`) now keep iOS's own user agent (`oneios_store_is_account_wizard_c`), and a `,13`
-    storefront (and Configurator's `,34`) is turned back into iOS's `,29` as `,32` already was. Host-tested, not phone-booted. To reproduce the
+    storefront (`,13`), and the App Store logged `Unhandled page url` and went back to Today. With iOS's own user agent
+    the store answered `MZFinance.ConvertAccountLoginRequired` instead, as the sign-in had gone out as a Mac. So
+    `convertWizard` goes out as the Mac again (`oneios_store_is_convert_wizard_c`), and only `signupWizard` keeps iOS's
+    user agent. Apple's page needs the `iTunes` object of iOS's older account viewer (`StoreKitUIService`), and that
+    viewer refused it with `Legacy web view not allowed`, for the same missing bag rule. `+[AMSOpenURL openStandardURL:]`
+    now sends the page to that viewer through the App Store's own `action=account` link, and `-[AMSURLParser typeForURL:]`
+    answers 1, the type the viewer accepts (`oneios_store_review_activate`). A `,13`
+    storefront (and Configurator's `,34`) is turned back into iOS's `,29` as `,32` already was. The change of client is
+    phone-booted (SM-S918B, iOS 27.3 `24C69`, 2026-12-30: the store answers with the page); the two hooks are not. Proof
+    lines in iOS's log: `account page: opening the review page in the account viewer`, then `account page: the account
+    viewer may show the review page`. To reproduce the
     fault: sign in to the App Store with an account never used in the store, and tap Review.
   - In the same processes a purchase does not wait for a reverse push, which held each `buyProduct` back for 36 s
     (SM-S928B, iOS 27.3 `24C69`): `-[AMSURLRequestProperties reversePushType]` answers 1, which

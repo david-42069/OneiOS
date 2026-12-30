@@ -203,6 +203,18 @@ static inline int oneios_store_is_convert_wizard_c(const char *path)
     return path && strstr(path, "convertWizard") != NULL;
 }
 
+/*
+ * The page "Review" ends on. It needs the `iTunes` object of iOS's older account viewer (iTunesStoreUI), and Apple's bag
+ * has no rule for it: the App Store does not route it, and the viewer refuses it ("Legacy web view not allowed").
+ */
+static inline int oneios_store_is_review_page_c(const char *host, const char *path)
+{
+    static const char kPage[] = "/account/convert";
+    const size_t n = sizeof(kPage) - 1;
+    return host && path && !strcasecmp(host, "finance-app.itunes.apple.com") && !strncmp(path, kPage, n) &&
+           (path[n] == '\0' || path[n] == '/');
+}
+
 /* The pages that complete an account in the store (MZFinance.woa/wa/...convertWizard, signupWizard). */
 static inline int oneios_store_is_account_wizard_c(const char *path)
 {

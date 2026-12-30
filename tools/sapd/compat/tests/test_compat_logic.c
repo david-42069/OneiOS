@@ -570,6 +570,15 @@ static void test_store_account_wizard(void)
     assert(oneios_store_request_ua_mode_c("p25-buy.itunes.apple.com", convert, 0) == kOneiOSStoreUAMacAppStore);
     assert(oneios_store_request_ua_mode_c("example.com", convert, 1) == kOneiOSStoreUAKeepNative);
     assert(oneios_answer_key_is_code_c("dialogId"));
+    // The page Review ends on, and nothing else on that host or elsewhere.
+    assert(oneios_store_is_review_page_c("finance-app.itunes.apple.com", "/account/convert"));
+    assert(oneios_store_is_review_page_c("finance-app.itunes.apple.com", "/account/convert/billing-info"));
+    assert(!oneios_store_is_review_page_c("finance-app.itunes.apple.com", "/account/converted"));
+    assert(!oneios_store_is_review_page_c("finance-app.itunes.apple.com", "/purchases"));
+    assert(!oneios_store_is_review_page_c("finance-app.itunes.apple.com.example.com", "/account/convert"));
+    assert(!oneios_store_is_review_page_c("example.com", "/account/convert"));
+    assert(!oneios_store_is_review_page_c(NULL, "/account/convert"));
+    assert(!oneios_store_is_review_page_c("finance-app.itunes.apple.com", NULL));
 }
 
 static void test_store_signin_repeat(void)

@@ -213,6 +213,76 @@ BOOL oneios_store_signin_activate(NSError **error) {
   return ok;
 }
 
+@protocol OneiOSStorePromiseClass
++ (id)promiseWithResult:(id)result;
+@end
+
+static IMP g_orig_open_url;
+static BOOL g_h_open_url;
+static IMP g_orig_type_for_url;
+static BOOL g_h_type_for_url;
+
+static BOOL is_review_page(id url) {
+  if (![url isKindOfClass:[NSURL class]]) return NO;
+  NSURL *page = url;
+  return oneios_store_is_review_page_c(page.host.UTF8String, page.path.UTF8String) != 0;
+}
+
+// The App Store's own link to that viewer. The page's address goes in whole, so each of its separators is escaped.
+static NSURL *review_link(NSURL *page) {
+  NSURLComponents *parts = [NSURLComponents componentsWithURL:page resolvingAgainstBaseURL:YES];
+  parts.scheme = @"https";
+  NSCharacterSet *plain = [NSCharacterSet
+      characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._"];
+  NSString *address = [parts.string stringByAddingPercentEncodingWithAllowedCharacters:plain];
+  if (address.length == 0) return nil;
+  return [NSURL URLWithString:[@"itms-appss://apps.apple.com/?action=account&originalUrl="
+                                  stringByAppendingString:address]];
+}
+
+static BOOL hook_open_standard_url(id self, SEL _cmd, id url) {
+  id target = url;
+  if (is_review_page(url)) {
+    NSURL *link = review_link(url);
+    oneios_signin_note(link ? @"account page: opening the review page in the account viewer"
+                            : @"account page: the review page's address could not be passed on");
+    if (link) target = link;
+  }
+  return reinterpret_cast<BOOL (*)(id, SEL, id)>(__atomic_load_n(&g_orig_open_url, __ATOMIC_ACQUIRE))(self, _cmd,
+                                                                                                    target);
+}
+
+// 1 is the type the account viewer accepts.
+static id hook_type_for_url(id self, SEL _cmd, id url) {
+  if (is_review_page(url)) {
+    Class promise = objc_getClass("AMSPromise");
+    if ([promise respondsToSelector:@selector(promiseWithResult:)]) {
+      oneios_signin_note(@"account page: the account viewer may show the review page");
+      Class<OneiOSStorePromiseClass> maker = promise;
+      return [maker promiseWithResult:@1];
+    }
+    oneios_signin_note(@"account page: no AMSPromise, so iOS decides on the review page");
+  }
+  return reinterpret_cast<id (*)(id, SEL, id)>(__atomic_load_n(&g_orig_type_for_url, __ATOMIC_ACQUIRE))(self, _cmd,
+                                                                                                      url);
+}
+
+BOOL oneios_store_review_activate(NSError **error) {
+  static const char *const kArgs[] = {"@", ":", "@"};
+  Class opener = objc_getClass("AMSOpenURL");
+  Class parser = objc_getClass("AMSURLParser");
+  BOOL ok = YES;
+  if (opener)
+    ok &= oneios_signin_replace_method(object_getClass(opener), "openStandardURL:", "B", kArgs, 3,
+                                       reinterpret_cast<IMP>(hook_open_standard_url), &g_orig_open_url, &g_h_open_url,
+                                       @"+[AMSOpenURL openStandardURL:]", error);
+  if (parser)
+    ok &= oneios_signin_replace_method(parser, "typeForURL:", "@", kArgs, 3,
+                                       reinterpret_cast<IMP>(hook_type_for_url), &g_orig_type_for_url,
+                                       &g_h_type_for_url, @"-[AMSURLParser typeForURL:]", error);
+  return ok;
+}
+
 BOOL oneios_store_signin_refuse(id request, id completionHandler) {
   if (!completionHandler || !is_signin(request) || !takes_result_and_error(completionHandler)) return NO;
   NSString *accountKey = nil;

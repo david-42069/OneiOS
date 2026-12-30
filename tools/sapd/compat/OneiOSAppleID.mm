@@ -5529,6 +5529,9 @@ static void oneios_appleid_apply(void)
             error = nil;
             if (!oneios_store_signin_activate(&error))
                 os_log_error(OS_LOG_DEFAULT, "OneiOSAppleID(store-signin): %{public}@", error);
+            error = nil;
+            if (!oneios_store_review_activate(&error))
+                os_log_error(OS_LOG_DEFAULT, "OneiOSAppleID(store-review): %{public}@", error);
             /* 3. Storefront normalization (,13, ,32 and ,34 -> ,29): kills the storefront ping-pong
              *    bag-invalidation loop after MZAuth. */
             error = nil;
