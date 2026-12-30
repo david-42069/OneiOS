@@ -251,7 +251,25 @@ BOOL oneios_store_signin_refuse(id request, id completionHandler) {
   return YES;
 }
 
+// The account page: what the store answered, and the page it led to (never the query, which names the account).
+static id account_page_completion(id completionHandler) {
+  void (^done)(id, id) = [completionHandler copy];
+  return [^(id result, id error) {
+    id response = property(result, @"response");
+    oneios_signin_note_answer(@"account page", response, property(result, @"data"), error);
+    if ([response isKindOfClass:[NSURLResponse class]]) {
+      NSURL *page = static_cast<NSURLResponse *>(response).URL;
+      oneios_signin_note([NSString stringWithFormat:@"account page: at %@%@", page.host, page.path]);
+    }
+    done(result, error);
+  } copy];
+}
+
 id oneios_store_signin_completion(id session, id request, id completionHandler) {
+  if (completionHandler && [request isKindOfClass:[NSURLRequest class]] &&
+      oneios_store_is_convert_wizard_c(static_cast<NSURLRequest *>(request).URL.path.UTF8String) &&
+      takes_result_and_error(completionHandler))
+    return account_page_completion(completionHandler);
   if (!completionHandler || !is_signin(request) || !takes_result_and_error(completionHandler)) return completionHandler;
   void (^done)(id, id) = [completionHandler copy];
   const BOOL may_repeat = [session respondsToSelector:@selector(dataTaskPromiseWithRequest:)];

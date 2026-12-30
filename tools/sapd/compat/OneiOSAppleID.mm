@@ -2298,7 +2298,8 @@ static id oneios_maybe_rewrite_store_request(id request)
                                                              hasAMD ? 1 : 0) != 0;
     BOOL isConfirmBuy = [host isEqualToString:@"buylite.itunes.apple.com"] &&
                         oneios_store_is_confirm_buy_c(path.UTF8String);
-    if ((!wantsUserAgent && !wantsAMD && !isConfirmBuy) || oneios_store_is_account_wizard_c(path.UTF8String))
+    if ((!wantsUserAgent && !wantsAMD && !isConfirmBuy) || (oneios_store_is_account_wizard_c(path.UTF8String) &&
+                                                            !oneios_store_is_convert_wizard_c(path.UTF8String)))
         return request;
     NSString *userAgent = oneios_store_user_agent_for_mode(uaMode);
     NSString *purchaseUserAgent = oneios_store_configurator_user_agent();
