@@ -6,7 +6,7 @@ workflows:
     max_build_duration: 45
     environment:
       vars:
-        TARGET: test/pr697-kyber
+        TARGET: test/store-review
         CARGO_PROFILE_RELEASE_LTO: 'off'
         CARGO_PROFILE_RELEASE_DEBUG: '0'
       xcode: latest
