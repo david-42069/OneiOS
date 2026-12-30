@@ -725,7 +725,8 @@ the remaining hooks of the same activator from being installed, and the activato
     these two hooks are phone-booted (SM-S918B, iOS 27.3 `24C69`, 2026-12-31: the page opens). Next then failed with
     "We've run into a problem": the page signs each step with `-[SUScriptFairPlayContext signData:]`, which had no
     session, as the bag has no `account-flow-url-patterns` either. When iOS gives no signature, that method now returns
-    sapd's; this last part is not phone-booted. Proof lines in iOS's log: `account page: opening the review page in the
+    sapd's, and `-[SUScriptFairPlayContext isOpen]` answers YES, as iOS otherwise keeps the object from the page; this
+    last part is not phone-booted. Proof lines in iOS's log: `account page: opening the review page in the
     account viewer`, `account page: the account viewer may show the review page`, then `account page: signed a step for
     the page`. To reproduce the
     fault: sign in to the App Store with an account never used in the store, and tap Review.

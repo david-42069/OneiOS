@@ -283,6 +283,17 @@ static id hook_script_sign(id self, SEL _cmd, id text) {
   return ours.length > 0 ? [ours base64EncodedStringWithOptions:0] : signature;
 }
 
+static IMP g_orig_script_open;
+static BOOL g_h_script_open;
+
+// iOS gives the page the object it signs with only while there is a session. hook_script_sign signs without one.
+static BOOL hook_script_open(id self, SEL _cmd) {
+  const BOOL open =
+      reinterpret_cast<BOOL (*)(id, SEL)>(__atomic_load_n(&g_orig_script_open, __ATOMIC_ACQUIRE))(self, _cmd);
+  if (!open) oneios_signin_note(@"account page: no signing session, so sapd signs for the page");
+  return YES;
+}
+
 BOOL oneios_store_review_activate(NSError **error) {
   static const char *const kArgs[] = {"@", ":", "@"};
   Class opener = objc_getClass("AMSOpenURL");
@@ -293,10 +304,14 @@ BOOL oneios_store_review_activate(NSError **error) {
                                        reinterpret_cast<IMP>(hook_open_standard_url), &g_orig_open_url, &g_h_open_url,
                                        @"+[AMSOpenURL openStandardURL:]", error);
   Class signer = objc_getClass("SUScriptFairPlayContext");
-  if (signer)
+  if (signer) {
+    ok &= oneios_signin_replace_method(signer, "isOpen", "B", kArgs, 2, reinterpret_cast<IMP>(hook_script_open),
+                                       &g_orig_script_open, &g_h_script_open, @"-[SUScriptFairPlayContext isOpen]",
+                                       error);
     ok &= oneios_signin_replace_method(signer, "signData:", "@", kArgs, 3, reinterpret_cast<IMP>(hook_script_sign),
                                        &g_orig_script_sign, &g_h_script_sign, @"-[SUScriptFairPlayContext signData:]",
                                        error);
+  }
   if (parser)
     ok &= oneios_signin_replace_method(parser, "typeForURL:", "@", kArgs, 3,
                                        reinterpret_cast<IMP>(hook_type_for_url), &g_orig_type_for_url,
