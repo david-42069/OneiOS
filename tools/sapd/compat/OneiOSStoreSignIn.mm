@@ -294,6 +294,46 @@ static BOOL hook_script_open(id self, SEL _cmd) {
   return YES;
 }
 
+// TEST ONLY: names the store's answer to each step of the review page (status, error key, failed rules), never a value.
+@protocol OneiOSReviewWebFrame
+- (id)webFrame;
+- (id)windowObject;
+- (id)evaluateWebScript:(NSString *)script;
+@end
+
+static IMP g_orig_script_context;
+static BOOL g_h_script_context;
+static IMP g_orig_script_log;
+static BOOL g_h_script_log;
+
+static id hook_script_context(id self, SEL _cmd) {
+  static NSString *const kWatch =
+      @"(function(){try{if(window.__oneiosWatch||!window.Ember)return;window.__oneiosWatch=1;"
+       "Ember.$(document).ajaxComplete(function(e,x,s){try{var m=/\\/([A-Za-z]+Srv)/.exec(s.url);if(!m)return;"
+       "var r=x.responseJSON;if(!r){try{r=JSON.parse(x.responseText)}catch(q){r={}}}var v=[];"
+       "var a=r.validationResults||[];if(!Array.isArray(a))a=[].concat.apply([],Object.keys(a).map(function(k){"
+       "return a[k]||[]}));a.forEach(function(i){v.push((i.field||i.propertyName||'?')+':'+(i.validationRuleName||'?'))});"
+       "iTunes.log('oneios-review '+m[1]+' http='+x.status+' status='+r.status+' key='+(r.errorMessageKey||'-')+"
+       "' keys='+Object.keys(r).join(',')+' signed='+(/xAppleActionSignature=[^&]/.test(s.data||'')?1:0)+"
+       "' failed='+v.join(','))}catch(q){iTunes.log('oneios-review watch failed')}})}catch(q){}})()";
+  id context = reinterpret_cast<id (*)(id, SEL)>(__atomic_load_n(&g_orig_script_context, __ATOMIC_ACQUIRE))(self, _cmd);
+  if ([self respondsToSelector:@selector(webFrame)]) {
+    id frame = [static_cast<id<OneiOSReviewWebFrame>>(self) webFrame];
+    id window = [frame respondsToSelector:@selector(windowObject)]
+                    ? [static_cast<id<OneiOSReviewWebFrame>>(frame) windowObject]
+                    : nil;
+    if ([window respondsToSelector:@selector(evaluateWebScript:)])
+      [static_cast<id<OneiOSReviewWebFrame>>(window) evaluateWebScript:kWatch];
+  }
+  return context;
+}
+
+static void hook_script_log(id self, SEL _cmd, id line) {
+  if ([line isKindOfClass:[NSString class]] && [line hasPrefix:@"oneios-review "])
+    oneios_signin_note([@"account page: " stringByAppendingString:line]);
+  reinterpret_cast<void (*)(id, SEL, id)>(__atomic_load_n(&g_orig_script_log, __ATOMIC_ACQUIRE))(self, _cmd, line);
+}
+
 BOOL oneios_store_review_activate(NSError **error) {
   static const char *const kArgs[] = {"@", ":", "@"};
   Class opener = objc_getClass("AMSOpenURL");
@@ -304,6 +344,14 @@ BOOL oneios_store_review_activate(NSError **error) {
                                        reinterpret_cast<IMP>(hook_open_standard_url), &g_orig_open_url, &g_h_open_url,
                                        @"+[AMSOpenURL openStandardURL:]", error);
   Class signer = objc_getClass("SUScriptFairPlayContext");
+  Class script = objc_getClass("SUScriptInterface");
+  if (script) {
+    ok &= oneios_signin_replace_method(script, "accountCreationSecureContext", "@", kArgs, 2,
+                                       reinterpret_cast<IMP>(hook_script_context), &g_orig_script_context,
+                                       &g_h_script_context, @"-[SUScriptInterface accountCreationSecureContext]", error);
+    ok &= oneios_signin_replace_method(script, "log:", "v", kArgs, 3, reinterpret_cast<IMP>(hook_script_log),
+                                       &g_orig_script_log, &g_h_script_log, @"-[SUScriptInterface log:]", error);
+  }
   if (signer) {
     ok &= oneios_signin_replace_method(signer, "isOpen", "B", kArgs, 2, reinterpret_cast<IMP>(hook_script_open),
                                        &g_orig_script_open, &g_h_script_open, @"-[SUScriptFairPlayContext isOpen]",
