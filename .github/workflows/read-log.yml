@@ -12,7 +12,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/actions/jobs/163367417896/logs" > raw.txt 2> err.txt || echo "::warning title=fetch::$(head -c 500 err.txt | tr '\n' ' ')"
+          gh api --allow-escape-sequences "repos/${{ github.repository }}/actions/jobs/163367417896/logs" > raw.txt 2> err.txt || echo "::warning title=fetch::$(head -c 500 err.txt | tr '\n' ' ')"
           sed -E 's/^[^ ]+Z //; s/\x1b\[[0-9;]*m//g' raw.txt | tr -d '\r' > log.txt
           enc() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'; }
           echo "::notice title=size::$(wc -lc < log.txt | tr '\n' ' ') lines and bytes"
