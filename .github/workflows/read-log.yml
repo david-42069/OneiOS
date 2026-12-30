@@ -1,0 +1,19 @@
+# Temporary: shows why macos-guest failed.
+name: read log
+on:
+  push:
+    branches: [ci-mac-probe]
+permissions:
+  actions: read
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/jobs/163367417896/logs" | sed -E 's/^[^ ]+Z //; s/\x1b\[[0-9;]*m//g' > log.txt
+          wc -l log.txt
+          enc() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'; }
+          echo "::notice title=tail::$(grep -vE '^ *(Compiling|Downloaded|Downloading) ' log.txt | grep -B45 -m1 'exit code 1' | cut -c1-600 | enc)"
+          echo "::notice title=errors::$(grep -nE 'error|Error|undefined|not found|cannot|fatal' log.txt | head -30 | cut -c1-500 | enc)"
