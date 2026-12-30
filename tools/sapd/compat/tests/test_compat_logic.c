@@ -570,6 +570,17 @@ static void test_store_account_wizard(void)
     assert(oneios_store_request_ua_mode_c("p25-buy.itunes.apple.com", convert, 0) == kOneiOSStoreUAMacAppStore);
     assert(oneios_store_request_ua_mode_c("example.com", convert, 1) == kOneiOSStoreUAKeepNative);
     assert(oneios_answer_key_is_code_c("dialogId"));
+    // The form of the page keeps iOS's user agent, and still gets the machine's headers.
+    const char *form = "/WebObjects/MZFinance.woa/wa/convertAccountFieldsSrv";
+    assert(oneios_store_is_review_form_c(form));
+    assert(!oneios_store_is_review_form_c("/WebObjects/MZFinance.woa/wa/editAccountFieldsSrv"));
+    assert(!oneios_store_is_review_form_c("/WebObjects/MZFinance.woa/wa/convertAccountFieldsSrvX"));
+    assert(!oneios_store_is_review_form_c("Srv"));
+    assert(!oneios_store_is_review_form_c(NULL));
+    assert(oneios_store_request_ua_mode_c("p25-buy.itunes.apple.com", form, 0) == kOneiOSStoreUAKeepNative);
+    assert(oneios_store_request_ua_mode_c("p25-buy.itunes.apple.com", form, 1) == kOneiOSStoreUAKeepNative);
+    assert(oneios_store_request_ua_mode_ex_c("p25-buy.itunes.apple.com", form, 1, 0) == kOneiOSStoreUAKeepNative);
+    assert(oneios_store_request_needs_amd_headers_c("p25-buy.itunes.apple.com", form, 0, 0));
     // The page Review ends on, and nothing else on that host or elsewhere.
     assert(oneios_store_is_review_page_c("finance-app.itunes.apple.com", "/account/convert"));
     assert(oneios_store_is_review_page_c("finance-app.itunes.apple.com", "/account/convert/billing-info"));

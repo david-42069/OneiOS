@@ -215,6 +215,18 @@ static inline int oneios_store_is_review_page_c(const char *host, const char *pa
            (path[n] == '\0' || path[n] == '/');
 }
 
+/*
+ * The form of that page. Asked for as a Mac, the store sends the Mac's layout (address fields in groups, no billing
+ * name of its own), which the iPhone page shows as empty rows.
+ */
+static inline int oneios_store_is_review_form_c(const char *path)
+{
+    static const char kForm[] = "/convertAccountFieldsSrv";
+    const size_t n = sizeof(kForm) - 1;
+    const size_t len = path ? strlen(path) : 0;
+    return len >= n && !strcmp(path + len - n, kForm);
+}
+
 /* The pages that complete an account in the store (MZFinance.woa/wa/...convertWizard, signupWizard). */
 static inline int oneios_store_is_account_wizard_c(const char *path)
 {
@@ -355,7 +367,7 @@ static inline int oneios_is_music_library_sync_host_c(const char *host)
  * hosts (`bag.itunes.apple.com`, `init.itunes.apple.com`), `client-api.itunes.apple.com` (StorePlatform
  * Music lookups), `genius-*.itunes.apple.com` / `librarydaap.itunes.apple.com` (Cloud Library Match/DAAP),
  * `xp.apple.com`, `buylite.itunes.apple.com` / `/buy/v1/confirmBuy`, `buy.itunes.apple.com/commerce/...`,
- * non-Apple hosts, and the signup wizard always keep iOS's native User-Agent.
+ * non-Apple hosts, the signup wizard and the form of the account review page always keep iOS's native User-Agent.
  */
 static inline int oneios_store_request_needs_session_ua_c(const char *host, const char *path, int has_store_auth)
 {
@@ -373,6 +385,8 @@ static inline int oneios_store_request_needs_session_ua_c(const char *host, cons
     if (oneios_is_store_bag_host_c(host))
         return 0;
     if (oneios_store_is_account_wizard_c(path) && !oneios_store_is_convert_wizard_c(path))
+        return 0;
+    if (oneios_store_is_review_form_c(path))
         return 0;
     /* iOS 27.3 sends new app purchases and redownloads to buylite.itunes.apple.com/buy/v1/confirmBuy.
      * STDRDL redownloads are rewritten to volumeStoreDownloadProduct with Configurator/2.21 in
