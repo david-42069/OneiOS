@@ -721,10 +721,13 @@ the remaining hooks of the same activator from being installed, and the activato
     viewer refused it with `Legacy web view not allowed`, for the same missing bag rule. `+[AMSOpenURL openStandardURL:]`
     now sends the page to that viewer through the App Store's own `action=account` link, and `-[AMSURLParser typeForURL:]`
     answers 1, the type the viewer accepts (`oneios_store_review_activate`). A `,13`
-    storefront (and Configurator's `,34`) is turned back into iOS's `,29` as `,32` already was. The change of client is
-    phone-booted (SM-S918B, iOS 27.3 `24C69`, 2026-12-30: the store answers with the page); the two hooks are not. Proof
-    lines in iOS's log: `account page: opening the review page in the account viewer`, then `account page: the account
-    viewer may show the review page`. To reproduce the
+    storefront (and Configurator's `,34`) is turned back into iOS's `,29` as `,32` already was. The change of client and
+    these two hooks are phone-booted (SM-S918B, iOS 27.3 `24C69`, 2026-12-31: the page opens). Next then failed with
+    "We've run into a problem": the page signs each step with `-[SUScriptFairPlayContext signData:]`, which had no
+    session, as the bag has no `account-flow-url-patterns` either. When iOS gives no signature, that method now returns
+    sapd's; this last part is not phone-booted. Proof lines in iOS's log: `account page: opening the review page in the
+    account viewer`, `account page: the account viewer may show the review page`, then `account page: signed a step for
+    the page`. To reproduce the
     fault: sign in to the App Store with an account never used in the store, and tap Review.
   - In the same processes a purchase does not wait for a reverse push, which held each `buyProduct` back for 36 s
     (SM-S928B, iOS 27.3 `24C69`): `-[AMSURLRequestProperties reversePushType]` answers 1, which

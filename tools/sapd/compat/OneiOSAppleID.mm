@@ -818,6 +818,11 @@ static NSData *oneios_sapd_sign_sync(NSData *data, NSError *__autoreleasing *err
     return signature;
 }
 
+NSData *oneios_signin_sap_signature(NSData *data)
+{
+    return data.length > 0 ? oneios_sapd_sign_sync(data, nil) : nil;
+}
+
 static NSURLSession *oneios_store_session(void)
 {
     static NSURLSession *session;

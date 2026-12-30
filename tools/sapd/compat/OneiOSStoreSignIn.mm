@@ -267,6 +267,22 @@ static id hook_type_for_url(id self, SEL _cmd, id url) {
                                                                                                       url);
 }
 
+static IMP g_orig_script_sign;
+static BOOL g_h_script_sign;
+
+// What the account viewer's page calls to sign a step. iOS has no session to sign with when its bag lacks
+// `account-flow-url-patterns`, and the page then sends the step unsigned.
+static id hook_script_sign(id self, SEL _cmd, id text) {
+  id signature = reinterpret_cast<id (*)(id, SEL, id)>(__atomic_load_n(&g_orig_script_sign, __ATOMIC_ACQUIRE))(
+      self, _cmd, text);
+  if ([signature isKindOfClass:[NSString class]] && [signature length] > 0) return signature;
+  if (![text isKindOfClass:[NSString class]]) return signature;
+  NSData *ours = oneios_signin_sap_signature([text dataUsingEncoding:NSUTF8StringEncoding]);
+  oneios_signin_note(ours.length > 0 ? @"account page: signed a step for the page"
+                                     : @"account page: a step could not be signed");
+  return ours.length > 0 ? [ours base64EncodedStringWithOptions:0] : signature;
+}
+
 BOOL oneios_store_review_activate(NSError **error) {
   static const char *const kArgs[] = {"@", ":", "@"};
   Class opener = objc_getClass("AMSOpenURL");
@@ -276,6 +292,11 @@ BOOL oneios_store_review_activate(NSError **error) {
     ok &= oneios_signin_replace_method(object_getClass(opener), "openStandardURL:", "B", kArgs, 3,
                                        reinterpret_cast<IMP>(hook_open_standard_url), &g_orig_open_url, &g_h_open_url,
                                        @"+[AMSOpenURL openStandardURL:]", error);
+  Class signer = objc_getClass("SUScriptFairPlayContext");
+  if (signer)
+    ok &= oneios_signin_replace_method(signer, "signData:", "@", kArgs, 3, reinterpret_cast<IMP>(hook_script_sign),
+                                       &g_orig_script_sign, &g_h_script_sign, @"-[SUScriptFairPlayContext signData:]",
+                                       error);
   if (parser)
     ok &= oneios_signin_replace_method(parser, "typeForURL:", "@", kArgs, 3,
                                        reinterpret_cast<IMP>(hook_type_for_url), &g_orig_type_for_url,

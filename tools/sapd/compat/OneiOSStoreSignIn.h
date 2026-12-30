@@ -20,8 +20,8 @@ id oneios_store_signin_completion(id session, id request, id completionHandler);
 /* accountsd, which sends the store sign-in, makes its URL sessions without HTTP/3. Other processes are left alone. */
 BOOL oneios_store_signin_activate(NSError **error);
 
-/* "Review" for an account never used in the store: its page opens in iOS's older account viewer, in the processes that
- * have AMSOpenURL and AMSURLParser (AppStore and StoreKitUIService among them). */
+/* "Review" for an account never used in the store: its page opens in iOS's older account viewer, and its steps are
+ * signed, in the processes that have those classes (AppStore and StoreKitUIService among them). */
 BOOL oneios_store_review_activate(NSError **error);
 
 #ifdef __cplusplus
