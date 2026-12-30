@@ -1,0 +1,39 @@
+# Builds the Apple ID, Store and FairPlay libraries that need a Mac. Started by hand; publishes nothing.
+workflows:
+  compat-guest:
+    name: iOS libraries
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      vars:
+        TARGET: test/pr697-kyber
+        CARGO_PROFILE_RELEASE_LTO: 'off'
+        CARGO_PROFILE_RELEASE_DEBUG: '0'
+      xcode: latest
+    scripts:
+      - name: Check out the branch to build
+        script: |
+          set -euo pipefail
+          git fetch --depth 1 https://github.com/david-42069/OneiOS.git "$TARGET"
+          git checkout --force --detach FETCH_HEAD
+          git submodule update --init userland/fairplay/iOSStore userland/anisette/AppleAuthStore
+          git log -1 --oneline; xcodebuild -version
+      - name: Build and sign the libraries
+        script: |
+          set -euo pipefail
+          command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install stable --profile minimal --no-self-update
+          cargo +stable build --release --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-tool
+          tool="$PWD/tools/oneios-tool/target/release/oneios-tool"
+          mkdir -p out/compat
+          "$tool" build guest compat --out out/compat
+          "$tool" build guest anisette --out out/compat/oneios-anisetted
+          "$tool" build guest fairplayd --out out/compat/oneios-fairplayd
+          git rev-parse HEAD > out/compat/commit
+          cd out/compat
+          shasum -a 256 liboneios-appleid.dylib liboneios-activation.dylib liboneios-location.dylib \
+            liboneios-fairplay.dylib oneios-anisetted oneios-fairplayd > compat.sha256
+          tar -czf ../compat-guest.tar.gz *.dylib oneios-anisetted oneios-fairplayd commit compat.sha256
+    artifacts:
+      - out/compat-guest.tar.gz
