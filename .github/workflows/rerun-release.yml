@@ -1,0 +1,49 @@
+# Temporary: re-runs the 0.1.129-fork.2 release build while GitHub has no Mac for its jobs.
+name: rerun release
+on:
+  push:
+    branches: [ci-mac-probe]
+permissions:
+  actions: write
+concurrency: rerun-release
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: repos/${{ github.repository }}
+      RUN: repos/${{ github.repository }}/actions/runs/52784350028
+    steps:
+      - name: Re-run only when no Mac was assigned
+        run: |
+          # A missing Mac: a cancelled job without steps, or reims without its Mac helper. runtime and apk only report the others.
+          filter='[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")
+            | select((.name == "runtime" or .name == "apk") | not)
+            | select((.conclusion == "cancelled" and (.steps | length) == 0) | not)
+            | select((.name == "reims" and any(.steps[]; .conclusion == "failure" and .name == "Locate or fetch the Linux iPhoneOS SDK")) | not)
+            | .id] | join(" ")'
+          reruns=0
+          for i in $(seq 1 335); do
+            sleep 60
+            state=$(gh api "$RUN" --jq '[.status, .conclusion // "none", .run_attempt] | join(" ")') || continue
+            read -r status conclusion attempt <<< "$state"
+            [ "$status" = completed ] || continue
+            echo "$(date -u +%H:%M) attempt $attempt: $conclusion"
+            [ "$conclusion" != success ] || { echo "The release is done."; exit 0; }
+            [ "$conclusion" = failure ] || { echo "Stopped by hand."; exit 1; }
+            jobs=$(gh api "$RUN/jobs?per_page=100") || continue
+            real=$(jq -r "$filter" <<< "$jobs")
+            if [ -n "$real" ]; then
+              for id in $real; do
+                gh api --allow-escape-sequences "$REPO/actions/jobs/$id/logs" | sed -E 's/^[^ ]+Z //; s/\x1b\[[0-9;]*m//g' | tr -d '\r' > log.txt || true
+                n=$(grep -n '##\[error\]' log.txt | head -1 | cut -d: -f1)
+                echo "::error title=job $id::$(head -n "${n:-99999}" log.txt | grep -vE '^ *(Compiling|Downloaded|Downloading) ' | tail -30 | cut -c1-350 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+              done
+              exit 1
+            fi
+            [ "$reruns" -lt 20 ] || { echo "20 re-runs without a Mac."; exit 1; }
+            gh api -X POST "$RUN/rerun-failed-jobs" && reruns=$((reruns + 1))
+            sleep 60
+          done
+          echo "Out of time."; exit 1
