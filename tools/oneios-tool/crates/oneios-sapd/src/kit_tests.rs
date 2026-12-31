@@ -783,3 +783,28 @@ fn aoskit_fetch_stops_as_soon_as_entry_is_complete_in_truncated_bzip2_slice() {
     assert_eq!(std::fs::read(dir.join(crate::AOSKIT_REL)).unwrap(), macho);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn only_the_listed_files_of_the_fairplay_pair_stay_in_the_kit() {
+    let dir = temp("fairplay-unlisted");
+    let digest = format!("{}.sha256", crate::FAIRPLAY_KEXT_REL);
+    let pair = [crate::FAIRPLAYD_REL, crate::FAIRPLAY_KEXT_REL];
+    std::fs::create_dir_all(dir.join(crate::FAIRPLAYD_REL).parent().unwrap()).unwrap();
+    let write = |rel: &str| std::fs::write(dir.join(rel), rel).unwrap();
+    let there = |rel: &str| dir.join(rel).exists();
+
+    // Both files are listed: only the fetch's own digest goes.
+    pair.iter().for_each(|rel| write(rel));
+    write(&digest);
+    write(crate::APPLE_ACCOUNT_REL);
+    drop_unlisted_fairplay_files(&dir, true).unwrap();
+    assert!(pair.iter().all(|rel| there(rel)) && !there(&digest));
+
+    // The daemon's download failed after the kext's: neither is listed, and the rest of the kit stays usable.
+    std::fs::remove_file(dir.join(crate::FAIRPLAYD_REL)).unwrap();
+    write(&digest);
+    drop_unlisted_fairplay_files(&dir, false).unwrap();
+    assert!(pair.iter().all(|rel| !there(rel)) && !there(&digest));
+    assert!(there(crate::APPLE_ACCOUNT_REL));
+    std::fs::remove_dir_all(dir).unwrap();
+}

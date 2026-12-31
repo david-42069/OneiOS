@@ -312,10 +312,26 @@ pub fn run(io: &dyn KitIo, opts: &Opts) -> Result<Outcome> {
     Ok(outcome)
 }
 
+/// The app refuses a kit that holds a file no `@@KIT file:` line names. `fairplay_fetch` leaves the digest of its
+/// own cache beside the pair, and a fetch that stops halfway leaves half of the pair.
+pub(crate) fn drop_unlisted_fairplay_files(dir: &Path, complete: bool) -> Result<()> {
+    let digest = format!("{FAIRPLAY_KEXT_REL}.sha256");
+    let pair: &[&str] = if complete { &[] } else { &[FAIRPLAYD_REL, FAIRPLAY_KEXT_REL] };
+    for rel in pair.iter().copied().chain([digest.as_str()]) {
+        match fs::remove_file(dir.join(rel)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e).with_context(|| format!("remove {rel}")),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn fetch_fairplay_pair(dir: &Path) -> Result<Vec<Placed>> {
     let dest = dir.join(FAIRPLAYD_REL);
     let out = dest.parent().ok_or_else(|| anyhow!("{} has no parent", dest.display()))?.to_path_buf();
-    let fetched = fairplay_fetch::fetch(&fairplay_fetch::Opts { out, ipsw: None, key_cache: None })?;
+    let fetched = fairplay_fetch::fetch(&fairplay_fetch::Opts { out, ipsw: None, key_cache: None });
+    drop_unlisted_fairplay_files(dir, fetched.is_ok())?;
+    let fetched = fetched?;
     Ok(vec![
         Placed { path: FAIRPLAYD_REL.to_owned(), sha256: fetched.fairplayd_sha256, bytes: fetched.fairplayd_size },
         Placed { path: FAIRPLAY_KEXT_REL.to_owned(), sha256: fetched.kext_sha256, bytes: fetched.kext_size },
