@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The full edition (OneOS): its own texts and the switching screens. -->
 <resources>
-    <string name="app_name">OneiOS</string>
+    <string name="app_name">oneios-beta</string>
 
     <!-- Before you start (first launch until acknowledged; again from Home and About) -->
     <string name="before_link_summary">Risks, backups and returning to One UI</string>

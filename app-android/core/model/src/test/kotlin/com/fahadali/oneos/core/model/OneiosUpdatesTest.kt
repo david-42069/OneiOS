@@ -94,7 +94,9 @@ class OneiosUpdatesTest {
         val newApk = releaseJson(tag = "v0.1.70", body = "versionCode **251**")
         val prerelease = flagged(newApk, "prerelease")
         val draft = flagged(newApk, "draft")
-        val result = OneiosAppReleases.recent("[$draft,$prerelease,$runtimeOnly,$laterTagButLowerApk,$olderApk]").getOrThrow()
+        // The beta offers prereleases.
+        assertEquals(251, OneiosAppReleases.recent("[$draft,$prerelease,$olderApk]").getOrThrow().app?.versionCode)
+        val result = OneiosAppReleases.recent("[$draft,$runtimeOnly,$laterTagButLowerApk,$olderApk]").getOrThrow()
         assertEquals("0.1.69", result.runtime?.version)
         assertEquals("v0.1.64", result.app?.tag)
         assertEquals(250, result.app?.versionCode)

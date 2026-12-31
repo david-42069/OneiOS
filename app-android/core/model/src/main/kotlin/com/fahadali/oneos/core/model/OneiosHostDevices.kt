@@ -25,7 +25,7 @@ import java.net.URL
  */
 object OneiosHostDevices {
     /** The OneiOS repo the manifest is fetched from ([OneiosReleases.REPO]'s main branch, the committed file). */
-    const val REPO = OneiosReleases.REPO
+    const val REPO = "akshaynexus/OneiOS"
 
     /** The committed manifest's path in the repo (OneiOS's root; the oneios-phone guard test keeps it in step). */
     const val REMOTE_PATH = "devices.json"

@@ -39,7 +39,7 @@ data class OneiosAppRelease(
 object OneiosAppReleases {
     private const val DOWNLOAD_PREFIX = "https://github.com/${OneiosReleases.REPO}/releases/download/"
     private const val TAG_URL_PREFIX = "https://github.com/${OneiosReleases.REPO}/releases/tag/"
-    val ASSET = Regex("^(?:OneiOS|OneOS(?:-(?:oneios|full))?)-([0-9]{1,3}(?:\\.[0-9]{1,4}){1,3})(?:-(?:debug|release))?\\.apk$")
+    val ASSET = Regex("^(?:oneios-beta|OneiOS|OneOS(?:-(?:oneios|full))?)-([0-9]{1,3}(?:\\.[0-9]{1,4}){1,3})(?:-(?:debug|release))?\\.apk$")
     private val CODE = Regex("""versionCode\s*[:=]?\s*(?:\*\*|`)?([0-9]{1,9})(?:\*\*|`)?""", RegexOption.IGNORE_CASE)
     private val SEMVER = Regex("^v?([0-9]+(?:\\.[0-9]+)*)(?:-([0-9A-Za-z.-]+))?(?:\\+.*)?$")
 
@@ -96,7 +96,7 @@ object OneiosAppReleases {
     }
 
     private fun parse(root: Map<*, *>): OneiosAppRelease? {
-        if (root["draft"] == true || root["prerelease"] == true) return null
+        if (root["draft"] == true) return null
         val tag = (root["tag_name"] as? String)?.takeIf { OneiosReleases.validTag(it) } ?: return null
         val assets = (root["assets"] as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }
         fun url(a: Map<*, *>): String? {
@@ -136,7 +136,7 @@ object OneiosAppReleases {
     }
 
     private fun parseReleaseNotes(root: Map<*, *>, app: OneiosAppRelease?): ReleaseNotes? {
-        if (root["draft"] == true || root["prerelease"] == true) return null
+        if (root["draft"] == true) return null
         val tag = (root["tag_name"] as? String)?.takeIf { OneiosReleases.validTag(it) } ?: return null
         val title = (root["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: tag
         val body = (root["body"] as? String)?.trim().orEmpty()
@@ -160,18 +160,19 @@ object OneiosAppReleases {
         val releases: List<ReleaseNotes> = emptyList(),
     )
 
+    // The beta app reads the test repository, whose releases are all prereleases: only drafts are left out.
     /** Runtime-only releases must not hide an app update; choose APK by Android versionCode, not runtime tag. */
     fun recent(text: String): Result<Recent> = runCatching {
         val items = JsonRead.parse(text) as? List<*> ?: error("the releases answer is not a JSON array")
         val stable = items.mapNotNull { it as? Map<*, *> }
-            .filter { it["draft"] != true && it["prerelease"] != true }
+            .filter { it["draft"] != true }
         recentFromMaps(stable)
     }
 
     /** Fallback parser for `https://api.github.com/repos/akshaynexus/OneiOS/releases/latest` (single JSON object). */
     fun latestFallback(text: String): Result<Recent> = runCatching {
         val root = JsonRead.parse(text) as? Map<*, *> ?: error("the latest release answer is not a JSON object")
-        val stable = if (root["draft"] != true && root["prerelease"] != true) listOf(root) else emptyList()
+        val stable = if (root["draft"] != true) listOf(root) else emptyList()
         recentFromMaps(stable)
     }
 

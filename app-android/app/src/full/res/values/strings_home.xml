@@ -6,7 +6,7 @@
          (StringsNeutralTest reads this file). -->
 
     <!-- Hero -->
-    <string name="home_overline">OneiOS</string>
+    <string name="home_overline">oneios-beta</string>
     <string name="home_line_ready">Ready to switch · Android %1$s</string>
     <string name="home_line_kept">Your apps and data in it are kept</string>
     <string name="home_line_setup_time">Setup takes about 15 minutes</string>

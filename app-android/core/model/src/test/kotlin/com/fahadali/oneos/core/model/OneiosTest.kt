@@ -725,7 +725,7 @@ class OneiosTest {
 
     // --- Releases ----------------------------------------------------------------
 
-    private fun release(vararg assets: Pair<String, Long>, tag: String = "v0.1.0", host: String = "https://github.com/akshaynexus/OneiOS") = """
+    private fun release(vararg assets: Pair<String, Long>, tag: String = "v0.1.0", host: String = "https://github.com/david-42069/OneiOS") = """
         {"tag_name": "$tag", "name": "OneiOS $tag", "draft": false, "assets": [
           ${assets.joinToString(",") { (n, s) -> """{"name": "$n", "size": $s, "browser_download_url": "$host/releases/download/$tag/$n"}""" }}
         ]}
@@ -738,8 +738,8 @@ class OneiosTest {
         assertEquals("v0.1.0", r.tag)
         assertEquals("0.1.0", r.version)
         assertEquals(1234L, r.assetBytes)
-        assertEquals("https://github.com/akshaynexus/OneiOS/releases/download/v0.1.0/$name", r.assetUrl)
-        assertEquals("https://github.com/akshaynexus/OneiOS/releases/download/v0.1.0/$name.sha256", r.sha256Url)
+        assertEquals("https://github.com/david-42069/OneiOS/releases/download/v0.1.0/$name", r.assetUrl)
+        assertEquals("https://github.com/david-42069/OneiOS/releases/download/v0.1.0/$name.sha256", r.sha256Url)
     }
 
     @Test
@@ -760,9 +760,9 @@ class OneiosTest {
 
     @Test
     fun theLatestOrAPinnedTag() {
-        assertEquals("https://api.github.com/repos/akshaynexus/OneiOS/releases/latest", OneiosReleases.apiUrl(null))
+        assertEquals("https://api.github.com/repos/david-42069/OneiOS/releases/latest", OneiosReleases.apiUrl(null))
         assertEquals(OneiosReleases.LATEST_API, OneiosReleases.apiUrl("  "))
-        assertEquals("https://api.github.com/repos/akshaynexus/OneiOS/releases/tags/v0.1.0", OneiosReleases.apiUrl("v0.1.0"))
+        assertEquals("https://api.github.com/repos/david-42069/OneiOS/releases/tags/v0.1.0", OneiosReleases.apiUrl("v0.1.0"))
         for (bad in listOf("../x", "a/b", "a b", "v1?x=1", "-v1")) {
             assertTrue(bad, runCatching { OneiosReleases.apiUrl(bad) }.isFailure)
         }

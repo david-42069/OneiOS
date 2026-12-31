@@ -543,7 +543,7 @@ android {
     compileSdk { version = release(37) }
 
     defaultConfig {
-        applicationId = "com.akshaynexus.oneios"
+        applicationId = "com.akshaynexus.oneios.beta"
         minSdk = 31
         targetSdk = 36
         // Friend build 2: the first build that stages and switches (docs/app/DESIGN.md, build 2).
@@ -684,7 +684,7 @@ android {
             0
         }
         versionCode = 143 + commitsSinceBase
-        versionName = "0.5." + (14 + commitsSinceBase)
+        versionName = "0.5." + (14 + commitsSinceBase) + "-beta"
         // (Merged upstream OneOS 0.5.63 on 2026-12-08; upstream's static versionCode=206/0.5.63 is not taken — the
         // fork's git-history count above grows with the merge's commits and its own certificate signs its APKs.)
         // 0.4.56 (73), TEST CHANNEL ONLY: the Find N6 set's Theme Store logs every OkHttp request and reply (n6g_r7,
@@ -898,7 +898,7 @@ abstract class ProbeApkCheckTask : DefaultTask() {
         for (a in FULL_SCREENS) if (m.contains(".ui.$a\"")) problems += "the merged manifest declares $a"
         val permissions = Regex("""<uses-permission\b[^>]*android:name="([^"]+)"""").findAll(m).map { it.groupValues[1] }.toList()
         // 0.4.36 sends reports over HTTPS; AndroidX also protects its private receivers.
-        if (permissions.any { it !in setOf("android.permission.INTERNET", "com.akshaynexus.oneios.probe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") }) {
+        if (permissions.any { it !in setOf("android.permission.INTERNET", "com.akshaynexus.oneios.beta.probe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") }) {
             problems += "the merged manifest asks for an unexpected permission"
         }
         if (problems.isNotEmpty()) throw GradleException("OneiOS Probe carries what only OneiOS may:\n  " + problems.distinct().joinToString("\n  "))
