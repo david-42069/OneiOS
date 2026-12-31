@@ -45,7 +45,7 @@ use crate::{
 };
 
 /// The repository the kit is published on.
-pub const REPO: &str = "akshaynexus/OneiOS";
+pub const REPO: &str = "david-42069/OneiOS";
 /// The tag prefix of a kit release: `sapd-kit-<VERSION>`.
 pub const KIT_TAG_PREFIX: &str = "sapd-kit-";
 /// The service manager the kit carries (the addon path's `--service-manager`).
